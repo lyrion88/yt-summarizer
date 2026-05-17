@@ -1,0 +1,56 @@
+services:
+
+  # CloakBrowser as a stealth CDP server — the plugin connects to it via Playwright
+  cloakbrowser:
+    image: cloakhq/cloakbrowser
+    command: cloakserve
+    ports:
+      - "127.0.0.1:9222:9222"
+    shm_size: "1gb"          # Chromium needs extra shared memory
+    security_opt:
+      - seccomp:unconfined   # Required for Chrome sandboxing in Docker
+    restart: unless-stopped
+
+  # Local Whisper transcription server (OpenAI-API-compatible, no API key needed)
+  # For GPU support replace "latest-cpu" with "latest-cuda" and add a `deploy` section
+  # Model options: faster-whisper-tiny (~75MB) / small (~244MB) / medium / large-v3
+  whisper:
+    image: fedirz/faster-whisper-server:latest-cpu
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      - WHISPER__MODEL=Systran/faster-whisper-tiny
+    mem_limit: 2g
+    restart: unless-stopped
+
+  # Build the plugin (compiles TypeScript → dist/).
+  # Usage: docker compose run --rm build
+  build:
+    image: node:22-alpine
+    volumes:
+      - .:/workspace
+    working_dir: /workspace
+    command: sh -c "npm install && npm run build"
+    profiles:
+      - build
+
+  # Run the test script against the live Docker services.
+  # Usage: docker compose run --rm test
+  test:
+    image: node:22-alpine
+    volumes:
+      - .:/workspace
+    working_dir: /workspace
+    # Install yt-dlp via pip (pure Python, works on Alpine/musl libc), then run the test
+    command:
+      - sh
+      - -c
+      - |
+        apk add --quiet --no-progress python3 py3-pip ffmpeg &&
+        pip install --quiet --break-system-packages yt-dlp &&
+        node test.mjs
+    depends_on:
+      - cloakbrowser
+      - whisper
+    profiles:
+      - test

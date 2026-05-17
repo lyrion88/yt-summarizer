@@ -1,0 +1,39 @@
+{
+  "name": "yt-summarizer",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Openclaw plugin: transcribes YouTube videos via CloakBrowser and generates German summaries",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch"
+  },
+  "dependencies": {
+    "openai": "^4.0.0",
+    "playwright-core": "latest"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0"
+  },
+  "peerDependencies": {
+    "openclaw": ">=2026.1.0"
+  },
+  "peerDependenciesMeta": {
+    "openclaw": {
+      "optional": true
+    }
+  },
+  "openclaw": {
+    "pluginApi": ">=2026.1.0",
+    "extensions": [
+      {
+        "import": "./dist/index.js",
+        "types": "./dist/index.d.ts"
+      }
+    ]
+  },
+  "engines": {
+    "node": ">=22.16.0"
+  }
+}
