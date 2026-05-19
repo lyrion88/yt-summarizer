@@ -1,12 +1,27 @@
 services:
 
   # CloakBrowser as a stealth CDP server — the plugin connects to it via Playwright
+  #
+  # IMPORTANT: On datacenter IPs (Hetzner, AWS, etc.), YouTube requires either
+  # a residential proxy or Google login cookies. Pass --proxy-server to cloakserve:
+  #   --proxy-server="socks5://user:pass@resident.lightningproxies.net:1080"
+  #
+  # The --user-data-dir flag persists browser profile + cookies across restarts.
   cloakbrowser:
     image: cloakhq/cloakbrowser
-    command: cloakserve
+    command:
+      - cloakserve
+      - --headless=false
+      - --no-sandbox
+      - --user-data-dir=/profile
+      - --lang=de
+      # Uncomment and fill to add a proxy:
+      # - --proxy-server=socks5://user:pass@proxy:1080
     ports:
       - "127.0.0.1:9222:9222"
-    shm_size: "1gb"          # Chromium needs extra shared memory
+    volumes:
+      - ./profile:/profile   # Persists cookies (e.g. YouTube login)
+    shm_size: "2gb"          # Chromium needs extra shared memory
     security_opt:
       - seccomp:unconfined   # Required for Chrome sandboxing in Docker
     restart: unless-stopped

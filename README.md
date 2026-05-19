@@ -26,7 +26,7 @@ An [Openclaw](https://openclaw.ai) plugin that opens YouTube videos via **CloakB
 | Dependency | Purpose |
 |---|---|
 | [Openclaw](https://openclaw.ai) ≥ 2026.1.0 | Plugin host |
-| [CloakBrowser](https://cloakbrowser.com) | Stealth Chromium CDP server |
+| [CloakBrowser](https://github.com/CloakHQ/CloakBrowser) | Stealth Chromium CDP server |
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Audio download (Whisper fallback only) |
 | Local Whisper server **or** OpenAI API key | Transcription fallback only |
 
@@ -34,6 +34,20 @@ An [Openclaw](https://openclaw.ai) plugin that opens YouTube videos via **CloakB
 
 ```bash
 docker run -d -p 8000:8000 fedirz/faster-whisper-server:latest-cpu
+```
+
+### Residential Proxy (recommended for datacenter servers)
+
+**TL;DR:** YouTube blocks datacenter IPs (Hetzner, AWS, etc.) for many videos — not based on bot detection, but on video content type and request volume. CloakBrowser passes all stealth tests (56/56 bot.sannysoft.com), yet YouTube still shows "Sign in to confirm you're not a bot".
+
+**Why:** YouTube applies different restrictions per video. Mainstream music videos (e.g. Rick Astley) work fine on datacenter IPs. Tech, news, and niche content requires either a residential proxy or a logged-in Google account.
+
+**Solution:** Either run CloakBrowser through a residential proxy, or log into a Google account once via VNC/noVNC and persist the profile.
+
+LightningProxies example:
+```bash
+# Generate session, then pass --proxy-server to cloakserve:
+cloakserve --proxy-server="socks5://Bv5PTEjB97_...:9bd37spoda@resident.lightningproxies.net:1080"
 ```
 
 ## Installation
@@ -54,7 +68,8 @@ Add to your Openclaw config (e.g. `~/.openclaw/config.json`):
         "enabled": true,
         "config": {
           "cloakBrowserUrl": "http://localhost:9222",
-          "whisperUrl": "http://localhost:8000"
+          "whisperUrl": "http://localhost:8000",
+          "proxy": "socks5://user:pass@resident.proxy:1080"
         }
       }
     }
@@ -67,7 +82,8 @@ To use OpenAI Whisper instead of a local server, replace `whisperUrl` with `open
 ```json
 "config": {
   "cloakBrowserUrl": "http://localhost:9222",
-  "openaiApiKey": "sk-…"
+  "openaiApiKey": "sk-…",
+  "proxy": "socks5://user:pass@resident.proxy:1080"
 }
 ```
 
@@ -86,7 +102,25 @@ The `youtube_summarize` tool is optional (opt-in). Enable it:
 ### 3. Start CloakBrowser
 
 ```bash
+# Without proxy (datacenter IP — some videos will be blocked):
 cloakbrowser --cdp-port 9222
+
+# With residential proxy (recommended — all videos work):
+cloakbrowser --cdp-port 9222 --proxy-server="socks5://user:pass@proxy:1080"
+
+# Docker (as used in our setup):
+docker run -d --name yt-cloakbrowser \
+  -p 9222:9222 \
+  -v /profiles/yt-transcriber:/profile \
+  --shm-size 2gb --security-opt seccomp:unconfined \
+  cloakhq/cloakbrowser \
+  cloakserve --headless=false --no-sandbox --user-data-dir=/profile --lang=de \
+  --proxy-server="socks5://user:pass@resident.lightningproxies.net:1080"
+```
+
+Verify stealth (should be 56/56 on bot.sannysoft.com):
+```bash
+docker exec yt-cloakbrowser cloaktest
 ```
 
 ## Usage
@@ -110,6 +144,7 @@ youtube_summarize("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
 | `cloakBrowserUrl` | string | `http://localhost:9222` | CDP URL of the CloakBrowser instance |
 | `whisperUrl` | string | — | URL of a local Whisper server (OpenAI-compatible) |
 | `openaiApiKey` | string | — | OpenAI API key (used only when `whisperUrl` is not set) |
+| `proxy` | string | — | SOCKS5 proxy for yt-dlp downloads (bypasses YouTube IP blocks) |
 
 `whisperUrl` takes precedence over `openaiApiKey`. If neither is set and the video has no subtitles, the tool returns an error.
 
@@ -146,9 +181,29 @@ YouTube page loaded
   ┌─────┴──────┐
   Yes          No
   │            │
-  Return text  Whisper fallback
-               (yt-dlp + local/OpenAI)
+  Return text  yt-dlp download audio
+               ↓
+               Whisper transcription
+               (local server or OpenAI API)
 ```
+
+## Troubleshooting
+
+### "Sign in to confirm you're not a bot"
+
+This is YouTube's IP-based gate, **not** a bot-detection failure. CloakBrowser passes all stealth tests. The issue is your server's IP reputation.
+
+**Fix options:**
+1. **Residential proxy** (quickest): Pass `--proxy-server` to `cloakserve` and add `proxy` to plugin config
+2. **Google login** (permanent): Open VNC/noVNC, log into YouTube once, cookies persist in `--user-data-dir`
+
+### yt-dlp "Sign in to confirm" error
+
+yt-dlp makes direct requests — those also get blocked. Pass the `proxy` config field to route yt-dlp through the same residential proxy.
+
+### CloakBrowser not passing stealth tests
+
+Run `docker exec <container> cloaktest`. If results are below 50/56 on bot.sannysoft.com, the stealth binary may need updating: `docker pull cloakhq/cloakbrowser`.
 
 ## License
 

@@ -22,6 +22,45 @@ async function connectWithRetry(cdpUrl: string, maxAttempts = 8, delayMs = 3000)
   throw lastError;
 }
 
+async function dismissOverlays(page: Page): Promise<void> {
+  // Wait for page to settle
+  await new Promise(r => setTimeout(r, 3000));
+
+  // Try script-based consent dismissal first (works in headless)
+  const dismissed = await page.evaluate(() => {
+    // Method 1: Find and click consent button via JS
+    const buttons = document.querySelectorAll('button');
+    const texts = ['accept all', 'alle akzeptieren', 'akzeptieren', 'alle zulassen', 'i agree', 'stimme zu'];
+    for (const btn of buttons) {
+      const t = (btn.textContent || '').toLowerCase().trim();
+      if (texts.some(x => t.includes(x))) {
+        (btn as HTMLButtonElement).click();
+        return true;
+      }
+    }
+    // Method 2: Try consent form submit
+    const form = document.querySelector('form[action*="consent"]');
+    if (form) {
+      const submit = form.querySelector('button[type="submit"], input[type="submit"]') as HTMLElement;
+      if (submit) { submit.click(); return true; }
+      (form as HTMLFormElement).submit();
+      return true;
+    }
+    return false;
+  });
+
+  if (dismissed) {
+    await new Promise(r => setTimeout(r, 2000));
+    return;
+  }
+
+  // Fallback: Press Escape to dismiss any remaining modal
+  try {
+    await page.keyboard.press('Escape');
+    await new Promise(r => setTimeout(r, 1000));
+  } catch { /* ok */ }
+}
+
 export async function openYouTubeVideo(
   url: string,
   cdpUrl = 'http://localhost:9222'
@@ -34,6 +73,9 @@ export async function openYouTubeVideo(
 
     // Wait for the video player to confirm the page loaded correctly
     await page.waitForSelector('#movie_player, ytd-player', { timeout: 15_000 });
+
+    // Dismiss any consent/overlay dialogs before extracting
+    await dismissOverlays(page);
 
     const title = await page.evaluate(() => {
       const og = document.querySelector<HTMLMetaElement>('meta[property="og:title"]');

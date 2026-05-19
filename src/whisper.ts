@@ -17,6 +17,8 @@ export interface WhisperOptions {
   whisperUrl?: string;
   // OpenAI API key — only needed when using OpenAI's hosted Whisper (no whisperUrl set)
   openaiApiKey?: string;
+  // SOCKS5 proxy for yt-dlp (e.g. socks5://user:pass@host:1080)
+  proxy?: string;
 }
 
 export async function transcribeWithWhisper(
@@ -28,7 +30,7 @@ export async function transcribeWithWhisper(
   const audioPath = join(tmpdir(), `${baseName}.mp3`);
 
   try {
-    await downloadAudio(videoUrl, join(tmpdir(), baseName));
+    await downloadAudio(videoUrl, join(tmpdir(), baseName), opts.proxy);
     const text = await callWhisperApi(audioPath, opts);
     return { text, method: 'whisper' };
   } finally {
@@ -41,17 +43,22 @@ function extractVideoId(url: string): string {
   return match?.[1] ?? `video-${Date.now()}`;
 }
 
-function downloadAudio(url: string, outputBase: string): Promise<void> {
+function downloadAudio(url: string, outputBase: string, proxy?: string): Promise<void> {
   return new Promise((resolve, reject) => {
-    const proc = spawn('yt-dlp', [
+    const args = [
       '-x',
       '--audio-format', 'mp3',
       '--audio-quality', '5',
       '--no-playlist',
       '--js-runtimes', 'node',
       '-o', outputBase,
-      url,
-    ]);
+    ];
+    if (proxy) {
+      args.push('--proxy', proxy);
+    }
+    args.push(url);
+    
+    const proc = spawn('yt-dlp', args);
 
     let stderr = '';
     proc.stderr.on('data', (chunk: Buffer) => {

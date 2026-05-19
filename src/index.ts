@@ -12,6 +12,8 @@ interface PluginConfig {
   whisperUrl?: string;
   // OpenAI hosted Whisper — fallback when no whisperUrl is set
   openaiApiKey?: string;
+  // SOCKS5 proxy for yt-dlp downloads (to avoid YouTube IP blocks on datacenter IPs)
+  proxy?: string;
 }
 
 export default definePluginEntry({
@@ -90,6 +92,7 @@ export default definePluginEntry({
               const whisperResult = await transcribeWithWhisper(url, {
                 whisperUrl: config.whisperUrl,
                 openaiApiKey: config.openaiApiKey,
+                proxy: config.proxy,
               });
               transcriptText = whisperResult.text;
               method = whisperResult.method;

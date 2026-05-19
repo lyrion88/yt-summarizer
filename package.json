@@ -10,6 +10,7 @@
     "dev": "tsc --watch"
   },
   "dependencies": {
+    "cloakbrowser": "^0.3.28",
     "openai": "^4.0.0",
     "playwright-core": "latest"
   },
@@ -27,11 +28,16 @@
   "openclaw": {
     "pluginApi": ">=2026.1.0",
     "extensions": [
-      {
-        "import": "./dist/index.js",
-        "types": "./dist/index.d.ts"
-      }
-    ]
+      "./dist/index.js"
+    ],
+    "compat": {
+      "pluginApi": ">=2026.1.0",
+      "minGatewayVersion": "2026.1.0"
+    },
+    "build": {
+      "openclawVersion": "2026.1.0",
+      "pluginSdkVersion": "2026.1.0"
+    }
   },
   "engines": {
     "node": ">=22.16.0"

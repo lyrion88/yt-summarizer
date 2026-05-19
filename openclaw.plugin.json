@@ -3,7 +3,9 @@
   "name": "YouTube Summarizer",
   "description": "Öffnet YouTube-Videos via CloakBrowser (Stealth-Chromium), transkribiert sie (YouTube-Untertitel oder Whisper-Fallback) und liefert das Transkript zur deutschen Zusammenfassung",
   "contracts": {
-    "tools": ["youtube_summarize"]
+    "tools": [
+      "youtube_summarize"
+    ]
   },
   "activation": {
     "onStartup": true
@@ -23,6 +25,10 @@
       "openaiApiKey": {
         "type": "string",
         "description": "OpenAI-API-Schlüssel – nur nötig, wenn kein whisperUrl gesetzt ist (Fallback auf OpenAI Whisper)"
+      },
+      "proxy": {
+        "type": "string",
+        "description": "SOCKS5-Proxy für yt-dlp Downloads (umgeht YouTube IP-Blocks auf Datacenter-Servern)"
       }
     }
   },
@@ -30,5 +36,7 @@
     "youtube_summarize": {
       "optional": true
     }
-  }
+  },
+  "main": "dist/index.js",
+  "manifestVersion": "1.0"
 }
